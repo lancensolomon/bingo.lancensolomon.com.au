@@ -23,12 +23,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.6
+      - name: Build Flutter web
+        working-directory: flutter_app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build web --release
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Prepare static site
         run: |
           mkdir -p _site
-          cp index.html manifest.json sw.js icon.svg CNAME .nojekyll _site/
+          cp -R flutter_app/build/web/. _site/
+          cp CNAME .nojekyll _site/
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

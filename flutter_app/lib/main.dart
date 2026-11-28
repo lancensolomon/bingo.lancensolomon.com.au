@@ -39,7 +39,11 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   List<String> times=[];
   final tts=FlutterTts();
   Future<void> announce(int n) async {if(!voice)return;try{await tts.setLanguage('en-AU');await tts.setSpeechRate(0.45);await tts.awaitSpeakCompletion(true);await tts.speak(game.total==75?game.label(n).replaceFirst(' ', ', '):'$n').timeout(const Duration(seconds:12));}catch(_){try{await tts.stop();}catch(_){}}}
-  Future<void> repeatCall() async {pause();if(busy||game.current==null)return;setState(()=>busy=true);try{await announce(game.current!);}finally{if(mounted)setState(()=>busy=false);}}
+  Future<void> repeatCall() async {
+    pause();
+    final current = game.current;
+    if (current != null) unawaited(announce(current));
+  }
   final player = AudioPlayer();
   bool busy = false;
   int autoSeconds = 0;
@@ -87,15 +91,26 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     return b.buffer.asUint8List();
   }
   Future<void> draw() async {
-    if(busy || game.balls.length==game.total)return;
-    setState((){busy=true;game.draw();times.add(DateTime.now().toIso8601String());});
-    try {
-      unawaited(HapticFeedback.mediumImpact().catchError((Object e) {}));
-      if(sound){try{await player.stop();await player.play(BytesSource(ding(),mimeType:'audio/wav'));}catch(_){await SystemSound.play(SystemSoundType.click);}}
-      await save();
-      if(sound&&voice)await Future<void>.delayed(const Duration(milliseconds:700));
-      if(mounted&&game.current!=null&&WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed)await announce(game.current!);
-    } finally {if(mounted)setState(()=>busy=false);}
+    if (game.balls.length == game.total) return;
+    late final int number;
+    setState(() {
+      number = game.draw()!;
+      times.add(DateTime.now().toIso8601String());
+    });
+    unawaited(HapticFeedback.mediumImpact().catchError((Object e) {}));
+    unawaited(save().catchError((Object e) {}));
+    unawaited(playCall(number));
+  }
+  Future<void> playCall(int number) async {
+    if (sound) {
+      try {
+        await player.stop().timeout(const Duration(seconds: 2));
+        await player.play(BytesSource(ding(), mimeType: 'audio/wav')).timeout(const Duration(seconds: 2));
+      } catch (_) {}
+    }
+    if (mounted && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      await announce(number);
+    }
   }
   Future<void> reset([int? total]) async {
     pause();
