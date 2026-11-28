@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'game.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,6 +35,11 @@ class Caller extends StatefulWidget {
 class _CallerState extends State<Caller> with WidgetsBindingObserver {
   late BingoGame game;
   late bool sound;
+  late bool voice;
+  List<String> times=[];
+  final tts=FlutterTts();
+  Future<void> announce(int n) async {if(!voice)return;try{await tts.setLanguage('en-AU');await tts.setSpeechRate(0.45);await tts.awaitSpeakCompletion(true);await tts.speak(game.total==75?game.label(n).replaceFirst(' ', ', '):'$n').timeout(const Duration(seconds:12));}catch(_){try{await tts.stop();}catch(_){}}}
+  Future<void> repeatCall() async {pause();if(busy||game.current==null)return;setState(()=>busy=true);try{await announce(game.current!);}finally{if(mounted)setState(()=>busy=false);}}
   final player = AudioPlayer();
   bool busy = false;
   int autoSeconds = 0;
@@ -44,7 +50,7 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed)pause();}
   Future<void> tapBall() async {if(running){pause();return;}if(busy)return;if(autoSeconds>0)setState(()=>running=true);await draw();schedule();}
   void schedule(){timer?.cancel();if(!mounted)return;if(!running||autoSeconds==0||game.balls.length==game.total){pause();return;}timer=Timer(Duration(seconds:autoSeconds),() async {if(!mounted||!running)return;await draw();schedule();});}
-  Future<void> settings() async {pause();await showDialog<void>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(title:const Text("Settings"),content:Column(mainAxisSize:MainAxisSize.min,children:[SwitchListTile(title:const Text("Sound"),value:sound,onChanged:(v){setState(()=>sound=v);refresh((){});unawaited(save());}),Row(children:[const Text("Auto draw"),const Spacer(),DropdownButton<int>(value:autoSeconds,items:const [DropdownMenuItem(value:0,child:Text("Off")),DropdownMenuItem(value:3,child:Text("3 seconds")),DropdownMenuItem(value:5,child:Text("5 seconds"))],onChanged:(v){if(v==null)return;timer?.cancel();setState((){running=false;autoSeconds=v;});refresh((){});unawaited(save());})])]),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text("Done"))])));}
+  Future<void> settings() async {pause();await showDialog<void>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(title:const Text("Settings"),content:Column(mainAxisSize:MainAxisSize.min,children:[SwitchListTile(title:const Text("Ball sound"),value:sound,onChanged:(v){setState(()=>sound=v);refresh((){});unawaited(save());}),SwitchListTile(title:const Text("Spoken numbers"),value:voice,onChanged:(v){setState(()=>voice=v);refresh((){});unawaited(save());}),Row(children:[const Text("Auto draw"),const Spacer(),DropdownButton<int>(value:autoSeconds,items:const [DropdownMenuItem(value:0,child:Text("Off")),DropdownMenuItem(value:3,child:Text("3 seconds")),DropdownMenuItem(value:5,child:Text("5 seconds"))],onChanged:(v){if(v==null)return;timer?.cancel();setState((){running=false;autoSeconds=v;});refresh((){});unawaited(save());})])]),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text("Done"))])));}
 
   @override
   void initState() {
@@ -56,12 +62,17 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     final balls = (widget.prefs.getStringList('balls') ?? []).map(int.tryParse).whereType<int>().where((n)=>n>=1 && n<=total).toSet().toList();
     game = BingoGame(total: total, balls: balls);
     sound = widget.prefs.getBool('sound') ?? true;
+    voice = widget.prefs.getBool('voice') ?? true;
+    final stored=widget.prefs.getStringList('times')??[];
+    times=List.generate(balls.length,(i)=>i<stored.length?stored[i]:'');
     unawaited(WakelockPlus.enable().catchError((Object e) {}));
   }
   Future<void> save() async {
     await widget.prefs.setInt('total', game.total);
     await widget.prefs.setStringList('balls', game.balls.map((n)=>'$n').toList());
     await widget.prefs.setBool('sound', sound);
+    await widget.prefs.setBool('voice', voice);
+    await widget.prefs.setStringList('times',times);
     await widget.prefs.setInt('autoSeconds',autoSeconds);
   }
   Uint8List ding() {
@@ -77,11 +88,13 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   }
   Future<void> draw() async {
     if(busy || game.balls.length==game.total)return;
-    setState((){busy=true;game.draw();});
+    setState((){busy=true;game.draw();times.add(DateTime.now().toIso8601String());});
     try {
       unawaited(HapticFeedback.mediumImpact().catchError((Object e) {}));
       if(sound){try{await player.stop();await player.play(BytesSource(ding(),mimeType:'audio/wav'));}catch(_){await SystemSound.play(SystemSoundType.click);}}
       await save();
+      if(sound&&voice)await Future<void>.delayed(const Duration(milliseconds:700));
+      if(mounted&&game.current!=null&&WidgetsBinding.instance.lifecycleState==AppLifecycleState.resumed)await announce(game.current!);
     } finally {if(mounted)setState(()=>busy=false);}
   }
   Future<void> reset([int? total]) async {
@@ -89,10 +102,10 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     if(busy)return;
     final ok=game.balls.isEmpty || await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Start a new game?'),content:const Text('All called balls will be cleared.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('New game'))]))==true;
     if(!mounted||!ok)return;
-    setState(()=>game=BingoGame(total:total??game.total));await save();
+    setState((){game=BingoGame(total:total??game.total);times=[];});await save();
   }
   @override
-  void dispose(){timer?.cancel();WidgetsBinding.instance.removeObserver(this);unawaited(player.dispose());unawaited(WakelockPlus.disable().catchError((Object e) {}));super.dispose();}
+  void dispose(){unawaited(tts.stop().then<void>((_){}).catchError((Object e){}));timer?.cancel();WidgetsBinding.instance.removeObserver(this);unawaited(player.dispose());unawaited(WakelockPlus.disable().catchError((Object e) {}));super.dispose();}
   @override
   Widget build(BuildContext context){
     final current=game.current;
@@ -106,11 +119,13 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
         Semantics(liveRegion:true,child:Tooltip(message:running?'Pause auto draw':autoSeconds>0?'Start auto draw':'Draw next ball',child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,shape:const CircleBorder()),onPressed:busy||game.balls.length==game.total?null:tapBall,child:AnimatedSwitcher(duration:const Duration(milliseconds:220),child:Container(key:ValueKey(current),width:constraints.maxWidth<600?180:240,height:constraints.maxWidth<600?180:240,decoration:BoxDecoration(color:Colors.white,shape:BoxShape.circle,border:Border.all(color:const Color(0xff34d399),width:8)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[if(current!=null&&game.total==75)Text(game.label(current).split(' ').first,style:const TextStyle(color:Colors.black,fontSize:24,fontWeight:FontWeight.bold)),Text(current?.toString()??'–',style:const TextStyle(color:Color(0xff101827),fontSize:84,fontWeight:FontWeight.w900,height:1))]))))))),
         const SizedBox(height:8),
         Text(game.balls.length==game.total?'All balls called':running?'Auto draw · ${autoSeconds}s · Tap to pause':autoSeconds>0?'Tap to start auto draw · ${autoSeconds}s':'Tap ball to draw'),
+        TextButton.icon(onPressed:busy||current==null||!voice?null:repeatCall,icon:const Icon(Icons.volume_up),label:const Text('Repeat announcement')),
         if(autoSeconds>0) Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed:game.balls.length==game.total?null:running?pause:busy?null:tapBall,icon:Icon(running?Icons.pause:Icons.play_arrow),label:Text(running?'Pause auto draw':game.balls.isEmpty?'Start auto draw':'Resume auto draw'))),
         const SizedBox(height:12),Text('${game.balls.length} / ${game.total} called · ${game.total-game.balls.length} remaining'),
         const SizedBox(height:8),LinearProgressIndicator(value:game.balls.length/game.total),
         const SizedBox(height:24),const Align(alignment:Alignment.centerLeft,child:Text('Recent balls',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
         const SizedBox(height:8),Align(alignment:Alignment.centerLeft,child:Wrap(spacing:6,runSpacing:6,children:game.balls.reversed.skip(1).take(5).map((n)=>Chip(label:Text(game.label(n)))).toList())),
+        ExpansionTile(title:Text('Full call history (${game.balls.length})'),onExpansionChanged:(open){if(open)pause();},children:[for(int i=game.balls.length-1;i>=0;i--) ListTile(dense:true,title:Text('#${i+1} · ${game.label(game.balls[i])}'),trailing:Text(DateTime.tryParse(times[i])==null?'Time unavailable':TimeOfDay.fromDateTime(DateTime.parse(times[i])).format(context))) ]),
         const SizedBox(height:20),const Align(alignment:Alignment.centerLeft,child:Text('Number board',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
         const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:game.total,gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:constraints.maxWidth<600?10:15,crossAxisSpacing:4,mainAxisSpacing:4),itemBuilder:(c,i){final n=i+1,called=game.balls.contains(n);return Container(alignment:Alignment.center,decoration:BoxDecoration(color:called?const Color(0xff34d399):const Color(0xff1e293b),borderRadius:BorderRadius.circular(6),border:n==current?Border.all(color:Colors.amber,width:2):null),child:Text('$n',style:TextStyle(color:called?const Color(0xff052e25):Colors.white70,fontWeight:called?FontWeight.bold:FontWeight.normal)));}),
         const SizedBox(height:20),const Text('Bingo 2.0 · Development preview')
