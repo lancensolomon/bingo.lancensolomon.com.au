@@ -1,0 +1,53 @@
+name: Flutter development builds
+on:
+  push:
+    branches: [flutter-v2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  web-android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: flutter create --platforms=web,android --org au.com.lancensolomon --project-name bingo_caller .
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter build web --release
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bingo-web-preview
+          path: flutter_app/build/web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bingo-android-debug
+          path: flutter_app/build/app/outputs/flutter-apk/app-debug.apk
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --platforms=ios --org au.com.lancensolomon --project-name bingo_caller .
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bingo-ios-unsigned
+          path: flutter_app/build/ios/iphoneos/Runner.app
