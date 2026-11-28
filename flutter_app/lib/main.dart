@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:url_launcher/link.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
@@ -143,7 +145,18 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
         ExpansionTile(title:Text('Full call history (${game.balls.length})'),onExpansionChanged:(open){if(open)pause();},children:[for(int i=game.balls.length-1;i>=0;i--) ListTile(dense:true,title:Text('#${i+1} · ${game.label(game.balls[i])}'),trailing:Text(DateTime.tryParse(times[i])==null?'Time unavailable':TimeOfDay.fromDateTime(DateTime.parse(times[i])).format(context))) ]),
         const SizedBox(height:20),const Align(alignment:Alignment.centerLeft,child:Text('Number board',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
         const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:game.total,gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:constraints.maxWidth<600?10:15,crossAxisSpacing:4,mainAxisSpacing:4),itemBuilder:(c,i){final n=i+1,called=game.balls.contains(n);return Container(alignment:Alignment.center,decoration:BoxDecoration(color:called?const Color(0xff34d399):const Color(0xff1e293b),borderRadius:BorderRadius.circular(6),border:n==current?Border.all(color:Colors.amber,width:2):null),child:Text('$n',style:TextStyle(color:called?const Color(0xff052e25):Colors.white70,fontWeight:called?FontWeight.bold:FontWeight.normal)));}),
-        const SizedBox(height:20),const Text('Bingo 2.0 · Development preview')
+        if (kIsWeb) ...[
+          const SizedBox(height: 20),
+          Link(
+            uri: Uri.parse('https://apps.apple.com/app/id6840340535'),
+            target: LinkTarget.blank,
+            builder: (context, followLink) => TextButton.icon(
+              onPressed: followLink,
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('App Store · Coming soon'),
+            ),
+          ),
+        ]
       ])))))));
   }
 }
