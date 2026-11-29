@@ -1,8 +1,29 @@
+import 'dart:convert';
 import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bingo_caller/player_card.dart';
 
 void main() {
+  testWidgets('caller card dabs persist separately and mismatch is visible', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: PlayerCard(prefs: prefs, embedded: true, requiredTotal: 75)))))));
+    await tester.pumpAndSettle();
+    final card = generateCard(75, Random(1));
+    expect(card.length, 5);
+    final number = (prefs.getString('callerCardCard')!);
+    expect(number, isNotEmpty);
+    final firstNumber = (jsonDecode(number) as List).first.first;
+    await tester.tap(find.text('$firstNumber'));
+    await tester.pumpAndSettle();
+    expect(prefs.getStringList('callerCardMarked'), hasLength(1));
+    expect(prefs.getString('playerCard'), isNull);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 400), child: PlayerCard(prefs: prefs, embedded: true, requiredTotal: 90)))))));
+    await tester.pumpAndSettle();
+    expect(find.text('This is a 75-ball card. The caller is using 90 balls.'), findsOneWidget);
+  });
   test('75 ball cards have correct columns and a free centre', () {
     for (var seed = 0; seed < 100; seed++) {
       final card = generateCard(75, Random(seed));

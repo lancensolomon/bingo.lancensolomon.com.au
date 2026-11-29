@@ -31,8 +31,10 @@ List<List<int?>> generateCard(int total, Random random) {
 }
 
 class PlayerCard extends StatefulWidget {
-  const PlayerCard({super.key, required this.prefs});
+  const PlayerCard({super.key, required this.prefs, this.embedded = false, this.requiredTotal});
   final SharedPreferences prefs;
+  final bool embedded;
+  final int? requiredTotal;
   @override
   State<PlayerCard> createState() => _PlayerCardState();
 }
@@ -42,16 +44,17 @@ class _PlayerCardState extends State<PlayerCard> {
   late List<List<int?>> card;
   Set<int> marked = {};
   Future<void> pendingSave = Future.value();
+  String get prefix => widget.embedded ? 'callerCard' : 'player';
   @override
   void initState() {
     super.initState();
-    total = widget.prefs.getInt('playerTotal') == 75 ? 75 : 90;
+    total = widget.prefs.getInt('${prefix}Total') == 75 ? 75 : (widget.prefs.getInt('${prefix}Total') == 90 ? 90 : (widget.requiredTotal ?? 90));
     try {
-      final data = jsonDecode(widget.prefs.getString('playerCard') ?? '');
+      final data = jsonDecode(widget.prefs.getString('${prefix}Card') ?? '');
       final rows = (data as List).map((r) => (r as List).map((n) => n as int?).toList()).toList();
       if (rows.length != (total == 75 ? 5 : 3) || rows.any((r) => r.length != (total == 75 ? 5 : 9))) throw const FormatException();
       card = rows;
-      marked = (widget.prefs.getStringList('playerMarked') ?? []).map(int.tryParse).whereType<int>().toSet();
+      marked = (widget.prefs.getStringList('${prefix}Marked') ?? []).map(int.tryParse).whereType<int>().toSet();
     } catch (_) { card = generateCard(total, Random.secure()); save(); }
   }
   Future<void> save() {
@@ -59,9 +62,9 @@ class _PlayerCardState extends State<PlayerCard> {
     final savedCard = jsonEncode(card);
     final savedMarks = marked.map((n) => '$n').toList();
     pendingSave = pendingSave.catchError((Object _) {}).then((_) async {
-      await widget.prefs.setInt('playerTotal', savedTotal);
-      await widget.prefs.setString('playerCard', savedCard);
-      await widget.prefs.setStringList('playerMarked', savedMarks);
+      await widget.prefs.setInt('${prefix}Total', savedTotal);
+      await widget.prefs.setString('${prefix}Card', savedCard);
+      await widget.prefs.setStringList('${prefix}Marked', savedMarks);
     });
     return pendingSave;
   }
@@ -72,12 +75,16 @@ class _PlayerCardState extends State<PlayerCard> {
     await save();
   }
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('My bingo card'), actions: [IconButton(onPressed: () => newCard(), tooltip: 'New card', icon: const Icon(Icons.refresh))]),
-    body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 650), child: Column(children: [
-      const Text('Listen to the caller and tap a number to dab it.', textAlign: TextAlign.center),
+  Widget build(BuildContext context) {
+    final contents = Column(children: [
+      Text(widget.embedded ? 'Tap your numbers to dab them.' : 'Listen to the caller and tap a number to dab it.', textAlign: TextAlign.center),
       const SizedBox(height: 16),
-      SegmentedButton<int>(segments: const [ButtonSegment(value: 75, label: Text('75 balls')), ButtonSegment(value: 90, label: Text('90 balls'))], selected: {total}, onSelectionChanged: (v) { if (v.first != total) newCard(v.first); }),
+      if (!widget.embedded) SegmentedButton<int>(segments: const [ButtonSegment(value: 75, label: Text('75 balls')), ButtonSegment(value: 90, label: Text('90 balls'))], selected: {total}, onSelectionChanged: (v) { if (v.first != total) newCard(v.first); }),
+      if (widget.embedded && widget.requiredTotal != total) ...[
+        Text('This is a $total-ball card. The caller is using ${widget.requiredTotal} balls.'),
+        TextButton(onPressed: () => newCard(widget.requiredTotal), child: Text('Create a ${widget.requiredTotal}-ball card')),
+      ],
+      if (widget.embedded) TextButton.icon(onPressed: () => newCard(widget.requiredTotal), icon: const Icon(Icons.refresh), label: const Text('New card')),
       const SizedBox(height: 24),
       if (total == 75) Row(children: [for (final letter in 'BINGO'.split('')) Expanded(child: Center(child: Text(letter, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))))]),
       const SizedBox(height: 8),
@@ -113,6 +120,11 @@ class _PlayerCardState extends State<PlayerCard> {
         ]),
       ),
       const SizedBox(height: 20), const Text('Your card and dabs are saved on this device.'),
-    ]))))),
-  );
+    ]);
+    if (widget.embedded) return contents;
+    return Scaffold(
+      appBar: AppBar(title: const Text('My bingo card'), actions: [IconButton(onPressed: () => newCard(), tooltip: 'New card', icon: const Icon(Icons.refresh))]),
+      body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 650), child: contents)))),
+    );
+  }
 }
