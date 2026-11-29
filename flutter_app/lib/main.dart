@@ -10,6 +10,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'game.dart';
 import 'audio_catalog.dart';
+import 'player_card.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -202,6 +203,8 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
       IconButton(tooltip:'Settings',onPressed:busy?null:settings,icon:const Icon(Icons.settings)),
       IconButton(tooltip:'New game',onPressed:busy?null:()=>reset(),icon:const Icon(Icons.restart_alt))]),
       body:SafeArea(child:LayoutBuilder(builder:(context, constraints)=>SingleChildScrollView(padding:const EdgeInsets.all(16),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1100),child:Column(children:[
+        OutlinedButton.icon(onPressed: () { pause(); Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerCard(prefs: widget.prefs))); }, icon: const Icon(Icons.grid_on), label: const Text('Play with a bingo card')),
+        const SizedBox(height: 16),
         const Text('CURRENT BALL',style:TextStyle(letterSpacing:3)),
         const SizedBox(height:16),
         Semantics(liveRegion:true,child:Tooltip(message:running?'Pause auto draw':autoSeconds>0?'Start auto draw':'Draw next ball',child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,shape:const CircleBorder()),onPressed:busy||game.balls.length==game.total?null:tapBall,child:AnimatedSwitcher(duration:const Duration(milliseconds:220),child:Container(key:ValueKey(current),width:constraints.maxWidth<600?180:240,height:constraints.maxWidth<600?180:240,decoration:BoxDecoration(color:Colors.white,shape:BoxShape.circle,border:Border.all(color:const Color(0xff34d399),width:8)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[if(current!=null&&game.total==75)Text(game.label(current).split(' ').first,style:const TextStyle(color:Colors.black,fontSize:24,fontWeight:FontWeight.bold)),Text(current?.toString()??'–',style:const TextStyle(color:Color(0xff101827),fontSize:84,fontWeight:FontWeight.w900,height:1))]))))))),
