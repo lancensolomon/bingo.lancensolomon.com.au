@@ -50,7 +50,17 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     try {
       await voicePlayer.stop().timeout(const Duration(seconds: 2));
       if (generation != audioGeneration || !voice) return;
-      await voicePlayer.play(AssetSource(recording)).timeout(const Duration(seconds: 2));
+      // Subscribe before playback starts so short recordings cannot finish first.
+      final completion = Completer<void>();
+      final subscription = voicePlayer.onPlayerComplete.listen((_) {
+        if (!completion.isCompleted) completion.complete();
+      });
+      try {
+        await voicePlayer.play(AssetSource(recording)).timeout(const Duration(seconds: 2));
+        await completion.future.timeout(const Duration(seconds: 15));
+      } finally {
+        await subscription.cancel();
+      }
     } catch (_) {}
   }
   Future<void> repeatCall() async {
@@ -66,11 +76,32 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   int autoSeconds = 0;
   bool running = false;
   Timer? timer;
-  void pause(){timer?.cancel();timer=null;if(mounted)setState(()=>running=false);}
+  int autoGeneration = 0;
+  void pause() {
+    autoGeneration++;
+    timer?.cancel();
+    timer = null;
+    if (mounted) setState(() => running = false);
+  }
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed)pause();}
-  Future<void> tapBall() async {if(running){pause();return;}if(busy)return;if(autoSeconds>0)setState(()=>running=true);await draw();schedule();}
-  void schedule(){timer?.cancel();if(!mounted)return;if(!running||autoSeconds==0||game.balls.length==game.total){pause();return;}timer=Timer(Duration(seconds:autoSeconds),() async {if(!mounted||!running)return;await draw();schedule();});}
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) pause();
+  }
+  Future<void> tapBall() async {
+    if (running) { pause(); return; }
+    if (autoSeconds == 0) { unawaited(draw()); return; }
+    setState(() => running = true);
+    final run = ++autoGeneration;
+    await autoDraw(run);
+  }
+  Future<void> autoDraw(int run) async {
+    await draw();
+    if (!mounted || !running || run != autoGeneration) return;
+    if (game.balls.length == game.total) { pause(); return; }
+    timer = Timer(Duration(seconds: autoSeconds), () {
+      if (mounted && running && run == autoGeneration) unawaited(autoDraw(run));
+    });
+  }
   Future<void> settings() async {
     pause();
     await showDialog<void>(context: context, builder: (context) => StatefulBuilder(
@@ -140,7 +171,7 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     unawaited(HapticFeedback.mediumImpact().catchError((Object e) {}));
     unawaited(save().catchError((Object e) {}));
     final generation = ++audioGeneration;
-    unawaited(playCall(currentRecording!, generation));
+    await playCall(currentRecording!, generation);
   }
   Future<void> playCall(String recording, int generation) async {
     if (sound) {
