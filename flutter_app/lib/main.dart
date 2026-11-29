@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'game.dart';
-import 'package:flutter_tts/flutter_tts.dart';
+import 'audio_catalog.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -39,12 +39,27 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   late bool sound;
   late bool voice;
   List<String> times=[];
-  final tts=FlutterTts();
-  Future<void> announce(int n) async {if(!voice)return;try{await tts.setLanguage('en-AU');await tts.setSpeechRate(0.45);await tts.awaitSpeakCompletion(true);await tts.speak(game.total==75?game.label(n).replaceFirst(' ', ', '):'$n').timeout(const Duration(seconds:12));}catch(_){try{await tts.stop();}catch(_){}}}
+  late String caller;
+  late bool alternativeCalls;
+  String? currentRecording;
+  int audioGeneration = 0;
+  final voicePlayer = AudioPlayer();
+  String chooseRecording(int number) => recordingFor(number, caller, alternativeCalls, Random());
+  Future<void> announce(String recording, int generation) async {
+    if (!voice || generation != audioGeneration) return;
+    try {
+      await voicePlayer.stop().timeout(const Duration(seconds: 2));
+      if (generation != audioGeneration || !voice) return;
+      await voicePlayer.play(AssetSource(recording)).timeout(const Duration(seconds: 2));
+    } catch (_) {}
+  }
   Future<void> repeatCall() async {
     pause();
-    final current = game.current;
-    if (current != null) unawaited(announce(current));
+    if (game.current == null) return;
+    final recording = currentRecording ?? chooseRecording(game.current!);
+    currentRecording = recording;
+    final generation = ++audioGeneration;
+    unawaited(announce(recording, generation));
   }
   final player = AudioPlayer();
   bool busy = false;
@@ -56,7 +71,22 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed)pause();}
   Future<void> tapBall() async {if(running){pause();return;}if(busy)return;if(autoSeconds>0)setState(()=>running=true);await draw();schedule();}
   void schedule(){timer?.cancel();if(!mounted)return;if(!running||autoSeconds==0||game.balls.length==game.total){pause();return;}timer=Timer(Duration(seconds:autoSeconds),() async {if(!mounted||!running)return;await draw();schedule();});}
-  Future<void> settings() async {pause();await showDialog<void>(context:context,builder:(c)=>StatefulBuilder(builder:(c,refresh)=>AlertDialog(title:const Text("Settings"),content:Column(mainAxisSize:MainAxisSize.min,children:[SwitchListTile(title:const Text("Ball sound"),value:sound,onChanged:(v){setState(()=>sound=v);refresh((){});unawaited(save());}),SwitchListTile(title:const Text("Spoken numbers"),value:voice,onChanged:(v){setState(()=>voice=v);refresh((){});unawaited(save());}),Row(children:[const Text("Auto draw"),const Spacer(),DropdownButton<int>(value:autoSeconds,items:const [DropdownMenuItem(value:0,child:Text("Off")),DropdownMenuItem(value:3,child:Text("3 seconds")),DropdownMenuItem(value:5,child:Text("5 seconds"))],onChanged:(v){if(v==null)return;timer?.cancel();setState((){running=false;autoSeconds=v;});refresh((){});unawaited(save());})])]),actions:[TextButton(onPressed:()=>Navigator.pop(c),child:const Text("Done"))])));}
+  Future<void> settings() async {
+    pause();
+    await showDialog<void>(context: context, builder: (context) => StatefulBuilder(
+      builder: (context, refresh) => AlertDialog(
+        title: const Text('Settings'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          SwitchListTile(title: const Text('Ball sound'), value: sound, onChanged: (v) { setState(() => sound = v); refresh(() {}); unawaited(save()); }),
+          SwitchListTile(title: const Text('Spoken numbers'), value: voice, onChanged: (v) { setState(() => voice = v); if (!v) { audioGeneration++; unawaited(voicePlayer.stop().catchError((Object e) {})); } refresh(() {}); unawaited(save()); }),
+          DropdownButtonFormField<String>(initialValue: caller, isExpanded: true, decoration: const InputDecoration(labelText: 'Caller'), items: callers.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(), onChanged: (v) { if (v == null) return; setState(() => caller = v); refresh(() {}); unawaited(save()); }),
+          SwitchListTile(title: const Text('Random alternative calls'), subtitle: const Text('Traditional caller only'), value: alternativeCalls, onChanged: caller.startsWith('traditional/') ? (v) { setState(() => alternativeCalls = v); refresh(() {}); unawaited(save()); } : null),
+          DropdownButtonFormField<int>(initialValue: autoSeconds, isExpanded: true, decoration: const InputDecoration(labelText: 'Auto draw'), items: const [DropdownMenuItem(value: 0, child: Text('Off')), DropdownMenuItem(value: 3, child: Text('3 seconds')), DropdownMenuItem(value: 5, child: Text('5 seconds'))], onChanged: (v) { if (v == null) return; setState(() => autoSeconds = v); refresh(() {}); unawaited(save()); }),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
+      ),
+    ));
+  }
 
   @override
   void initState() {
@@ -69,6 +99,10 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     game = BingoGame(total: total, balls: balls);
     sound = widget.prefs.getBool('sound') ?? true;
     voice = widget.prefs.getBool('voice') ?? true;
+    final storedCaller = widget.prefs.getString('caller');
+    caller = callers.containsKey(storedCaller) ? storedCaller! : callers.keys.first;
+    alternativeCalls = widget.prefs.getBool('alternativeCalls') ?? false;
+    currentRecording = widget.prefs.getString('currentRecording');
     final stored=widget.prefs.getStringList('times')??[];
     times=List.generate(balls.length,(i)=>i<stored.length?stored[i]:'');
     unawaited(WakelockPlus.enable().catchError((Object e) {}));
@@ -80,6 +114,9 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     await widget.prefs.setBool('voice', voice);
     await widget.prefs.setStringList('times',times);
     await widget.prefs.setInt('autoSeconds',autoSeconds);
+    await widget.prefs.setString('caller', caller);
+    await widget.prefs.setBool('alternativeCalls', alternativeCalls);
+    if (currentRecording == null) { await widget.prefs.remove('currentRecording'); } else { await widget.prefs.setString('currentRecording', currentRecording!); }
   }
   Uint8List ding() {
     const rate = 22050, count = 14332;
@@ -98,20 +135,22 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     setState(() {
       number = game.draw()!;
       times.add(DateTime.now().toIso8601String());
+      currentRecording = chooseRecording(number);
     });
     unawaited(HapticFeedback.mediumImpact().catchError((Object e) {}));
     unawaited(save().catchError((Object e) {}));
-    unawaited(playCall(number));
+    final generation = ++audioGeneration;
+    unawaited(playCall(currentRecording!, generation));
   }
-  Future<void> playCall(int number) async {
+  Future<void> playCall(String recording, int generation) async {
     if (sound) {
       try {
         await player.stop().timeout(const Duration(seconds: 2));
         await player.play(BytesSource(ding(), mimeType: 'audio/wav')).timeout(const Duration(seconds: 2));
       } catch (_) {}
     }
-    if (mounted && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-      await announce(number);
+    if (mounted && generation == audioGeneration && WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      await announce(recording, generation);
     }
   }
   Future<void> reset([int? total]) async {
@@ -119,10 +158,11 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     if(busy)return;
     final ok=game.balls.isEmpty || await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Start a new game?'),content:const Text('All called balls will be cleared.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('New game'))]))==true;
     if(!mounted||!ok)return;
-    setState((){game=BingoGame(total:total??game.total);times=[];});await save();
+    audioGeneration++; unawaited(voicePlayer.stop().catchError((Object e) {}));
+    setState((){game=BingoGame(total:total??game.total);times=[];currentRecording=null;});await save();
   }
   @override
-  void dispose(){unawaited(tts.stop().then<void>((_){}).catchError((Object e){}));timer?.cancel();WidgetsBinding.instance.removeObserver(this);unawaited(player.dispose());unawaited(WakelockPlus.disable().catchError((Object e) {}));super.dispose();}
+  void dispose(){audioGeneration++;unawaited(voicePlayer.dispose());timer?.cancel();WidgetsBinding.instance.removeObserver(this);unawaited(player.dispose());unawaited(WakelockPlus.disable().catchError((Object e) {}));super.dispose();}
   @override
   Widget build(BuildContext context){
     final current=game.current;
