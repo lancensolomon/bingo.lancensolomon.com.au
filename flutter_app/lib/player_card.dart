@@ -81,12 +81,37 @@ class _PlayerCardState extends State<PlayerCard> {
       const SizedBox(height: 24),
       if (total == 75) Row(children: [for (final letter in 'BINGO'.split('')) Expanded(child: Center(child: Text(letter, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))))]),
       const SizedBox(height: 8),
-      for (var row = 0; row < card.length; row++) Row(children: [for (var col = 0; col < card[row].length; col++) Expanded(child: Padding(padding: const EdgeInsets.all(2), child: AspectRatio(aspectRatio: 1, child: Builder(builder: (context) {
-        final n = card[row][col]; final free = total == 75 && row == 2 && col == 2;
-        if (n == null && !free) return const SizedBox();
-        final isMarked = free || marked.contains(n);
-        return Semantics(button: !free, label: free ? 'Free space' : '$n, ${isMarked ? 'dabbed' : 'not dabbed'}', child: Material(color: isMarked ? const Color(0xff34d399) : Colors.white, shape: const CircleBorder(), child: InkWell(customBorder: const CircleBorder(), onTap: free ? null : () { setState(() { if (!marked.add(n!)) marked.remove(n); }); save(); }, child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Padding(padding: const EdgeInsets.all(4), child: Text(free ? 'FREE' : '$n', style: TextStyle(color: const Color(0xff101827), fontWeight: FontWeight.bold, fontSize: free ? 12 : 22))))))));
-      }))))]),
+      Container(
+        decoration: BoxDecoration(color: const Color(0xff475569), border: Border.all(color: const Color(0xff94a3b8), width: 2), borderRadius: BorderRadius.circular(8)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: [
+          for (var row = 0; row < card.length; row++) Row(children: [
+            for (var col = 0; col < card[row].length; col++) Expanded(child: AspectRatio(aspectRatio: 1, child: Builder(builder: (context) {
+              final n = card[row][col];
+              final free = total == 75 && row == 2 && col == 2;
+              final isMarked = free || marked.contains(n);
+              return Container(
+                margin: const EdgeInsets.all(0.5),
+                color: n == null && !free ? const Color(0xffcbd5e1) : const Color(0xfff8fafc),
+                child: n == null && !free ? const SizedBox.expand() : Semantics(
+                  button: !free,
+                  label: free ? 'Free space' : '$n, ${isMarked ? 'dabbed' : 'not dabbed'}',
+                  child: InkWell(
+                    onTap: free ? null : () { setState(() { if (!marked.add(n!)) marked.remove(n); }); save(); },
+                    child: Center(child: FractionallySizedBox(widthFactor: 0.82, heightFactor: 0.82,
+                      child: DecoratedBox(decoration: BoxDecoration(color: isMarked ? const Color(0xff34d399) : Colors.transparent, shape: BoxShape.circle),
+                        child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Padding(padding: const EdgeInsets.all(2),
+                          child: Text(free ? 'FREE' : '$n', style: TextStyle(color: const Color(0xff101827), fontWeight: FontWeight.bold, fontSize: free ? 12 : 22)),
+                        ))),
+                      ),
+                    )),
+                  ),
+                ),
+              );
+            }))),
+          ]),
+        ]),
+      ),
       const SizedBox(height: 20), const Text('Your card and dabs are saved on this device.'),
     ]))))),
   );
