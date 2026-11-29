@@ -213,7 +213,7 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
         Text(game.balls.length==game.total?'All balls called':running?'Auto draw · ${autoSeconds}s · Tap to pause':autoSeconds>0?'Tap to start auto draw · ${autoSeconds}s':'Tap ball to draw'),
         TextButton.icon(onPressed:busy||current==null||!voice?null:repeatCall,icon:const Icon(Icons.volume_up),label:const Text('Repeat announcement')),
         if(autoSeconds>0) Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed:game.balls.length==game.total?null:running?pause:busy?null:tapBall,icon:Icon(running?Icons.pause:Icons.play_arrow),label:Text(running?'Pause auto draw':game.balls.isEmpty?'Start auto draw':'Resume auto draw'))),
-        ExpansionTile(title: const Text('My card'), subtitle: const Text('Show or hide your own card'), onExpansionChanged: (open) => setState(() => callerCardOpen = open), children: [Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: PlayerCard(prefs: widget.prefs, embedded: true, requiredTotal: game.total))]),
+        ExpansionTile(title: const Text('My card'), onExpansionChanged: (open) => setState(() => callerCardOpen = open), children: [Padding(padding: const EdgeInsets.only(bottom: 8), child: PlayerCard(prefs: widget.prefs, embedded: true, requiredTotal: game.total))]),
         const SizedBox(height:12),Text('${game.balls.length} / ${game.total} called · ${game.total-game.balls.length} remaining'),
         const SizedBox(height:8),LinearProgressIndicator(value:game.balls.length/game.total),
         const SizedBox(height:24),const Align(alignment:Alignment.centerLeft,child:Text('Recent balls',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),

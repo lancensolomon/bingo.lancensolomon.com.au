@@ -77,15 +77,12 @@ class _PlayerCardState extends State<PlayerCard> {
   @override
   Widget build(BuildContext context) {
     final contents = Column(children: [
-      Text(widget.embedded ? 'Tap your numbers to dab them.' : 'Listen to the caller and tap a number to dab it.', textAlign: TextAlign.center),
-      const SizedBox(height: 16),
       if (!widget.embedded) SegmentedButton<int>(segments: const [ButtonSegment(value: 75, label: Text('75 balls')), ButtonSegment(value: 90, label: Text('90 balls'))], selected: {total}, onSelectionChanged: (v) { if (v.first != total) newCard(v.first); }),
       if (widget.embedded && widget.requiredTotal != total) ...[
         Text('This is a $total-ball card. The caller is using ${widget.requiredTotal} balls.'),
         TextButton(onPressed: () => newCard(widget.requiredTotal), child: Text('Create a ${widget.requiredTotal}-ball card')),
       ],
-      if (widget.embedded) TextButton.icon(onPressed: () => newCard(widget.requiredTotal), icon: const Icon(Icons.refresh), label: const Text('New card')),
-      const SizedBox(height: 24),
+      if (!widget.embedded) const SizedBox(height: 16),
       if (total == 75) Row(children: [for (final letter in 'BINGO'.split('')) Expanded(child: Center(child: Text(letter, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))))]),
       const SizedBox(height: 8),
       Container(
@@ -119,11 +116,13 @@ class _PlayerCardState extends State<PlayerCard> {
           ]),
         ]),
       ),
-      const SizedBox(height: 20), const Text('Your card and dabs are saved on this device.'),
+      const SizedBox(height: 8),
+      TextButton.icon(onPressed: () => newCard(widget.requiredTotal), icon: const Icon(Icons.refresh), label: const Text('New card')),
+      if (!widget.embedded) const Text('Your card and dabs are saved on this device.'),
     ]);
     if (widget.embedded) return contents;
     return Scaffold(
-      appBar: AppBar(title: const Text('My bingo card'), actions: [IconButton(onPressed: () => newCard(), tooltip: 'New card', icon: const Icon(Icons.refresh))]),
+      appBar: AppBar(title: const Text('My bingo card')),
       body: SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 650), child: contents)))),
     );
   }
