@@ -76,6 +76,7 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   bool busy = false;
   int autoSeconds = 0;
   bool running = false;
+  bool callerCardOpen = false;
   Timer? timer;
   int autoGeneration = 0;
   void pause() {
@@ -207,12 +208,12 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
         const SizedBox(height: 16),
         const Text('CURRENT BALL',style:TextStyle(letterSpacing:3)),
         const SizedBox(height:16),
-        Semantics(liveRegion:true,child:Tooltip(message:running?'Pause auto draw':autoSeconds>0?'Start auto draw':'Draw next ball',child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,shape:const CircleBorder()),onPressed:busy||game.balls.length==game.total?null:tapBall,child:AnimatedSwitcher(duration:const Duration(milliseconds:220),child:Container(key:ValueKey(current),width:constraints.maxWidth<600?180:240,height:constraints.maxWidth<600?180:240,decoration:BoxDecoration(color:Colors.white,shape:BoxShape.circle,border:Border.all(color:const Color(0xff34d399),width:8)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[if(current!=null&&game.total==75)Text(game.label(current).split(' ').first,style:const TextStyle(color:Colors.black,fontSize:24,fontWeight:FontWeight.bold)),Text(current?.toString()??'–',style:const TextStyle(color:Color(0xff101827),fontSize:84,fontWeight:FontWeight.w900,height:1))]))))))),
+        Semantics(liveRegion:true,child:Tooltip(message:running?'Pause auto draw':autoSeconds>0?'Start auto draw':'Draw next ball',child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,shape:const CircleBorder()),onPressed:busy||game.balls.length==game.total?null:tapBall,child:AnimatedSwitcher(duration:const Duration(milliseconds:220),child:Container(key:ValueKey(current),width:callerCardOpen && constraints.maxWidth < 600 ? 110 : constraints.maxWidth<600?180:240,height:callerCardOpen && constraints.maxWidth < 600 ? 110 : constraints.maxWidth<600?180:240,decoration:BoxDecoration(color:Colors.white,shape:BoxShape.circle,border:Border.all(color:const Color(0xff34d399),width:8)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[if(current!=null&&game.total==75)Text(game.label(current).split(' ').first,style:const TextStyle(color:Colors.black,fontSize:24,fontWeight:FontWeight.bold)),Text(current?.toString()??'–',style:TextStyle(color:const Color(0xff101827),fontSize:callerCardOpen && constraints.maxWidth < 600 ? 50 : 84,fontWeight:FontWeight.w900,height:1))]))))))),
         const SizedBox(height:8),
         Text(game.balls.length==game.total?'All balls called':running?'Auto draw · ${autoSeconds}s · Tap to pause':autoSeconds>0?'Tap to start auto draw · ${autoSeconds}s':'Tap ball to draw'),
         TextButton.icon(onPressed:busy||current==null||!voice?null:repeatCall,icon:const Icon(Icons.volume_up),label:const Text('Repeat announcement')),
         if(autoSeconds>0) Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed:game.balls.length==game.total?null:running?pause:busy?null:tapBall,icon:Icon(running?Icons.pause:Icons.play_arrow),label:Text(running?'Pause auto draw':game.balls.isEmpty?'Start auto draw':'Resume auto draw'))),
-        ExpansionTile(title: const Text('My card'), subtitle: const Text('Show or hide your own card'), children: [Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: PlayerCard(prefs: widget.prefs, embedded: true, requiredTotal: game.total))]),
+        ExpansionTile(title: const Text('My card'), subtitle: const Text('Show or hide your own card'), onExpansionChanged: (open) => setState(() => callerCardOpen = open), children: [Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: PlayerCard(prefs: widget.prefs, embedded: true, requiredTotal: game.total))]),
         const SizedBox(height:12),Text('${game.balls.length} / ${game.total} called · ${game.total-game.balls.length} remaining'),
         const SizedBox(height:8),LinearProgressIndicator(value:game.balls.length/game.total),
         const SizedBox(height:24),const Align(alignment:Alignment.centerLeft,child:Text('Recent balls',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
