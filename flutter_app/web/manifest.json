@@ -1,11 +1,11 @@
 {
-    "name": "Bingo Caller",
-    "short_name": "Bingo Caller",
+    "name": "Bingo - Call & Dab",
+    "short_name": "Call & Dab",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#101827",
     "theme_color": "#101827",
-    "description": "Bingo Caller for 75 and 90 ball games.",
+    "description": "Call and play 75-ball and 90-ball bingo with digital cards and voice announcements.",
     "orientation": "any",
     "prefer_related_applications": false,
     "icons": [

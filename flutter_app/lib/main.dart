@@ -24,7 +24,7 @@ class BingoApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'Bingo Caller',
+    title: 'Bingo - Call & Dab',
     theme: ThemeData.dark(useMaterial3: true).copyWith(
       scaffoldBackgroundColor: const Color(0xff101827),
       colorScheme: const ColorScheme.dark(primary: Color(0xff34d399), onPrimary: Color(0xff052e25), surface: Color(0xff1e293b))),
