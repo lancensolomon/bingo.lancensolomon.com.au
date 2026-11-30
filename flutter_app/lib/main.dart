@@ -224,6 +224,15 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
         if (kIsWeb) ...[
           const SizedBox(height: 20),
           Link(
+            uri: Uri.parse('https://testflight.apple.com/join/8wpajvdM'),
+            target: LinkTarget.blank,
+            builder: (context, followLink) => TextButton.icon(
+              onPressed: followLink,
+              icon: const Icon(Icons.open_in_new),
+              label: const Text('Join the iOS beta on TestFlight'),
+            ),
+          ),
+          Link(
             uri: Uri.parse('https://apps.apple.com/app/id6840340535'),
             target: LinkTarget.blank,
             builder: (context, followLink) => TextButton.icon(
