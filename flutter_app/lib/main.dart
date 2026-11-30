@@ -259,7 +259,7 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
         const SizedBox(height: 8),
         Text(game.balls.length==game.total?'All balls called':running?'Auto draw · ${autoSeconds}s · Tap to pause':autoSeconds>0?'Tap to start auto draw · ${autoSeconds}s':'Tap ball to draw'),
         const SizedBox(height: 8),
-        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+        Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(onPressed: busy || current == null || !voice ? null : repeatCall, icon: const Icon(Icons.volume_up), label: const Text('Repeat')),
           PopupMenuButton<int>(
             tooltip: 'Choose auto draw interval',

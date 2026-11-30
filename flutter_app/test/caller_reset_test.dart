@@ -81,6 +81,9 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: Caller(prefs: prefs)));
     await tester.pumpAndSettle();
     expect(find.text('Repeat'), findsOneWidget);
+    final repeatButton = find.ancestor(of: find.text('Repeat'), matching: find.byType(OutlinedButton));
+    final autoButton = find.ancestor(of: find.text('Auto draw: Off'), matching: find.byType(PopupMenuButton<int>));
+    expect(tester.getCenter(repeatButton).dy, tester.getCenter(autoButton).dy);
     await tester.tap(find.text('Auto draw: Off'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('3 seconds'));
