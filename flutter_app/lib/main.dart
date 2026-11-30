@@ -212,20 +212,24 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
     final current=game.current;
     return Scaffold(appBar: AppBar(
       titleSpacing: 12,
-      title: const SizedBox(width: 78, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      title: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Row(mainAxisSize: MainAxisSize.min, children: [
+      const SizedBox(width: 65, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         FittedBox(fit: BoxFit.fill, child: Text('BINGO', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, height: 1))),
         FittedBox(fit: BoxFit.fill, child: Text('Call & Dab', style: TextStyle(fontSize: 10, height: 1.2))),
       ])),
-      actions: [
-        SizedBox(height: 40, child: Center(child: DropdownButton<int>(value: game.total, underline: const SizedBox(), items: [75,90].map((n)=>DropdownMenuItem(value:n,child:Text('$n balls'))).toList(), onChanged:busy?null:(n){if(n!=null&&n!=game.total)reset(n); }))),
-        SizedBox(height: 40, width: 44, child: IconButton(tooltip: 'Settings', onPressed: busy ? null : settings, icon: const Icon(Icons.settings))),
-        SizedBox(height: 40, width: 44, child: IconButton(tooltip: 'New game', onPressed: busy ? null : () => reset(), icon: const Icon(Icons.restart_alt))),
-      ],
+        const SizedBox(width: 12),
+        Container(height: 40, padding: const EdgeInsets.symmetric(horizontal: 5), decoration: BoxDecoration(color: const Color(0xff334155), borderRadius: BorderRadius.circular(8)), child: DropdownButtonHideUnderline(child: DropdownButton<int>(value: game.total, style: const TextStyle(color: Colors.white, fontSize: 12), items: [75,90].map((n)=>DropdownMenuItem(value:n,child:Text('$n balls'))).toList(), onChanged:busy?null:(n){if(n!=null&&n!=game.total)reset(n); }))),
+        const SizedBox(width: 4),
+        SizedBox(height: 40, child: TextButton(onPressed: busy ? null : settings, style: TextButton.styleFrom(backgroundColor: const Color(0xff334155), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), child: const Text('Settings', style: TextStyle(fontSize: 12)))),
+        const SizedBox(width: 4),
+        SizedBox(height: 40, child: TextButton(onPressed: busy ? null : () => reset(), style: TextButton.styleFrom(backgroundColor: const Color(0xff334155), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 8), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8))), child: const Text('New game', style: TextStyle(fontSize: 12)))),
+        const SizedBox(width: 8),
+      ])),
     ),
       body:SafeArea(child:LayoutBuilder(builder:(context, constraints)=>SingleChildScrollView(padding:const EdgeInsets.all(16),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1100),child:Column(children:[
         OutlinedButton.icon(onPressed: () { pause(); Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerCard(prefs: widget.prefs))); }, icon: const Icon(Icons.grid_on), label: const Text('Play with a bingo card')),
         const SizedBox(height: 16),
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(flex: 3, child: Column(children: [
             const Text('CURRENT BALL', style: TextStyle(letterSpacing: 3)),
             const SizedBox(height: 12),
@@ -249,7 +253,7 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
               padding: const EdgeInsets.only(bottom: 4),
               child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: const Color(0xff34d399), width: 2)), child: Center(child: FittedBox(child: Text(game.label(n), style: const TextStyle(color: Color(0xff101827), fontWeight: FontWeight.bold, fontSize: 13))))),
             ),
-            if (game.balls.length < 2) const Text('—', style: TextStyle(color: Colors.white70)),
+            for (var i = game.balls.reversed.skip(1).take(5).length; i < 5; i++) const SizedBox(height: 42),
           ])),
         ]),
         const SizedBox(height: 8),
