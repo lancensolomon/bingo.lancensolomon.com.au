@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
@@ -76,7 +77,7 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   bool busy = false;
   int autoSeconds = 0;
   bool running = false;
-  bool callerCardOpen = false;
+  final callerCardKey = GlobalKey<PlayerCardState>();
   Timer? timer;
   int autoGeneration = 0;
   void pause() {
@@ -189,35 +190,76 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
   Future<void> reset([int? total]) async {
     pause();
     if(busy)return;
-    final ok=game.balls.isEmpty || await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Start a new game?'),content:const Text('All called balls will be cleared.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('New game'))]))==true;
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('Start a new game?'),content:const Text('Called balls will be cleared and your caller card will be refreshed.'),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('New game'))]))==true;
     if(!mounted||!ok)return;
     audioGeneration++; unawaited(voicePlayer.stop().catchError((Object e) {}));
-    setState((){game=BingoGame(total:total??game.total);times=[];currentRecording=null;});await save();
+    final nextTotal = total ?? game.total;
+    final cardState = callerCardKey.currentState;
+    if (cardState != null) {
+      await cardState.refreshForGame(nextTotal);
+    } else {
+      await widget.prefs.setInt('callerCardTotal', nextTotal);
+      await widget.prefs.setString('callerCardCard', jsonEncode(generateCard(nextTotal, Random.secure())));
+      await widget.prefs.setStringList('callerCardMarked', []);
+    }
+    if (!mounted) return;
+    setState((){game=BingoGame(total:nextTotal);times=[];currentRecording=null;});await save();
   }
   @override
   void dispose(){audioGeneration++;unawaited(voicePlayer.dispose());timer?.cancel();WidgetsBinding.instance.removeObserver(this);unawaited(player.dispose());unawaited(WakelockPlus.disable().catchError((Object e) {}));super.dispose();}
   @override
   Widget build(BuildContext context){
     final current=game.current;
-    return Scaffold(appBar:AppBar(title:const Text('BINGO / Caller'),actions:[
-      DropdownButton<int>(value:game.total,items:[75,90].map((n)=>DropdownMenuItem(value:n,child:Text('$n balls'))).toList(),onChanged:busy?null:(n){if(n!=null&&n!=game.total)reset(n);}),
-      IconButton(tooltip:'Settings',onPressed:busy?null:settings,icon:const Icon(Icons.settings)),
-      IconButton(tooltip:'New game',onPressed:busy?null:()=>reset(),icon:const Icon(Icons.restart_alt))]),
+    return Scaffold(appBar: AppBar(
+      titleSpacing: 12,
+      title: const SizedBox(width: 78, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        FittedBox(fit: BoxFit.fill, child: Text('BINGO', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, height: 1))),
+        FittedBox(fit: BoxFit.fill, child: Text('Call & Dab', style: TextStyle(fontSize: 10, height: 1.2))),
+      ])),
+      actions: [
+        SizedBox(height: 40, child: Center(child: DropdownButton<int>(value: game.total, underline: const SizedBox(), items: [75,90].map((n)=>DropdownMenuItem(value:n,child:Text('$n balls'))).toList(), onChanged:busy?null:(n){if(n!=null&&n!=game.total)reset(n); }))),
+        SizedBox(height: 40, width: 44, child: IconButton(tooltip: 'Settings', onPressed: busy ? null : settings, icon: const Icon(Icons.settings))),
+        SizedBox(height: 40, width: 44, child: IconButton(tooltip: 'New game', onPressed: busy ? null : () => reset(), icon: const Icon(Icons.restart_alt))),
+      ],
+    ),
       body:SafeArea(child:LayoutBuilder(builder:(context, constraints)=>SingleChildScrollView(padding:const EdgeInsets.all(16),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1100),child:Column(children:[
         OutlinedButton.icon(onPressed: () { pause(); Navigator.of(context).push(MaterialPageRoute(builder: (_) => PlayerCard(prefs: widget.prefs))); }, icon: const Icon(Icons.grid_on), label: const Text('Play with a bingo card')),
         const SizedBox(height: 16),
-        const Text('CURRENT BALL',style:TextStyle(letterSpacing:3)),
-        const SizedBox(height:16),
-        Semantics(liveRegion:true,child:Tooltip(message:running?'Pause auto draw':autoSeconds>0?'Start auto draw':'Draw next ball',child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,shape:const CircleBorder()),onPressed:busy||game.balls.length==game.total?null:tapBall,child:AnimatedSwitcher(duration:const Duration(milliseconds:220),child:Container(key:ValueKey(current),width:callerCardOpen && constraints.maxWidth < 600 ? 110 : constraints.maxWidth<600?180:240,height:callerCardOpen && constraints.maxWidth < 600 ? 110 : constraints.maxWidth<600?180:240,decoration:BoxDecoration(color:Colors.white,shape:BoxShape.circle,border:Border.all(color:const Color(0xff34d399),width:8)),child:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[if(current!=null&&game.total==75)Text(game.label(current).split(' ').first,style:const TextStyle(color:Colors.black,fontSize:24,fontWeight:FontWeight.bold)),Text(current?.toString()??'–',style:TextStyle(color:const Color(0xff101827),fontSize:callerCardOpen && constraints.maxWidth < 600 ? 50 : 84,fontWeight:FontWeight.w900,height:1))]))))))),
-        const SizedBox(height:8),
+        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(flex: 3, child: Column(children: [
+            const Text('CURRENT BALL', style: TextStyle(letterSpacing: 3)),
+            const SizedBox(height: 12),
+            Semantics(liveRegion: true, child: Tooltip(message: running ? 'Pause auto draw' : autoSeconds > 0 ? 'Start auto draw' : 'Draw next ball', child: TextButton(
+              style: TextButton.styleFrom(padding: EdgeInsets.zero, shape: const CircleBorder()),
+              onPressed: busy || game.balls.length == game.total ? null : tapBall,
+              child: AnimatedSwitcher(duration: const Duration(milliseconds: 220), child: Container(
+                key: ValueKey(current), width: constraints.maxWidth < 600 ? 150 : 220, height: constraints.maxWidth < 600 ? 150 : 220,
+                decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: const Color(0xff34d399), width: 7)),
+                child: Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (current != null && game.total == 75) Text(game.label(current).split(' ').first, style: const TextStyle(color: Colors.black, fontSize: 21, fontWeight: FontWeight.bold)),
+                  Text(current?.toString() ?? '–', style: TextStyle(color: const Color(0xff101827), fontSize: constraints.maxWidth < 600 ? 65 : 84, fontWeight: FontWeight.w900, height: 1)),
+                ])),
+              )),
+            ))),
+          ])),
+          Expanded(child: Column(children: [
+            const Text('RECENT', style: TextStyle(fontSize: 11, letterSpacing: 1)),
+            const SizedBox(height: 6),
+            for (final n in game.balls.reversed.skip(1).take(5)) Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Container(width: 38, height: 38, decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle, border: Border.all(color: const Color(0xff34d399), width: 2)), child: Center(child: FittedBox(child: Text(game.label(n), style: const TextStyle(color: Color(0xff101827), fontWeight: FontWeight.bold, fontSize: 13))))),
+            ),
+            if (game.balls.length < 2) const Text('—', style: TextStyle(color: Colors.white70)),
+          ])),
+        ]),
+        const SizedBox(height: 8),
         Text(game.balls.length==game.total?'All balls called':running?'Auto draw · ${autoSeconds}s · Tap to pause':autoSeconds>0?'Tap to start auto draw · ${autoSeconds}s':'Tap ball to draw'),
         TextButton.icon(onPressed:busy||current==null||!voice?null:repeatCall,icon:const Icon(Icons.volume_up),label:const Text('Repeat announcement')),
         if(autoSeconds>0) Padding(padding:const EdgeInsets.only(top:8),child:OutlinedButton.icon(onPressed:game.balls.length==game.total?null:running?pause:busy?null:tapBall,icon:Icon(running?Icons.pause:Icons.play_arrow),label:Text(running?'Pause auto draw':game.balls.isEmpty?'Start auto draw':'Resume auto draw'))),
-        ExpansionTile(title: const Text('My card'), onExpansionChanged: (open) => setState(() => callerCardOpen = open), children: [Padding(padding: const EdgeInsets.only(bottom: 8), child: PlayerCard(prefs: widget.prefs, embedded: true, requiredTotal: game.total))]),
+        ExpansionTile(title: const Text('My card'), maintainState: true, children: [Padding(padding: const EdgeInsets.only(bottom: 8), child: PlayerCard(key: callerCardKey, prefs: widget.prefs, embedded: true, requiredTotal: game.total))]),
         const SizedBox(height:12),Text('${game.balls.length} / ${game.total} called · ${game.total-game.balls.length} remaining'),
         const SizedBox(height:8),LinearProgressIndicator(value:game.balls.length/game.total),
-        const SizedBox(height:24),const Align(alignment:Alignment.centerLeft,child:Text('Recent balls',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
-        const SizedBox(height:8),Align(alignment:Alignment.centerLeft,child:Wrap(spacing:6,runSpacing:6,children:game.balls.reversed.skip(1).take(5).map((n)=>Chip(label:Text(game.label(n)))).toList())),
+        const Divider(height: 24),
         ExpansionTile(title:Text('Full call history (${game.balls.length})'),onExpansionChanged:(open){if(open)pause();},children:[for(int i=game.balls.length-1;i>=0;i--) ListTile(dense:true,title:Text('#${i+1} · ${game.label(game.balls[i])}'),trailing:Text(DateTime.tryParse(times[i])==null?'Time unavailable':TimeOfDay.fromDateTime(DateTime.parse(times[i])).format(context))) ]),
         const SizedBox(height:20),const Align(alignment:Alignment.centerLeft,child:Text('Number board',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold))),
         const SizedBox(height:8),GridView.builder(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:game.total,gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:constraints.maxWidth<600?10:15,crossAxisSpacing:4,mainAxisSpacing:4),itemBuilder:(c,i){final n=i+1,called=game.balls.contains(n);return Container(alignment:Alignment.center,decoration:BoxDecoration(color:called?const Color(0xff34d399):const Color(0xff1e293b),borderRadius:BorderRadius.circular(6),border:n==current?Border.all(color:Colors.amber,width:2):null),child:Text('$n',style:TextStyle(color:called?const Color(0xff052e25):Colors.white70,fontWeight:called?FontWeight.bold:FontWeight.normal)));}),

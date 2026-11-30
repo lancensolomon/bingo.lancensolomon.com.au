@@ -36,10 +36,10 @@ class PlayerCard extends StatefulWidget {
   final bool embedded;
   final int? requiredTotal;
   @override
-  State<PlayerCard> createState() => _PlayerCardState();
+  State<PlayerCard> createState() => PlayerCardState();
 }
 
-class _PlayerCardState extends State<PlayerCard> {
+class PlayerCardState extends State<PlayerCard> {
   int total = 90;
   late List<List<int?>> card;
   Set<int> marked = {};
@@ -68,6 +68,10 @@ class _PlayerCardState extends State<PlayerCard> {
     });
     return pendingSave;
   }
+  Future<void> refreshForGame(int nextTotal) async {
+    setState(() { total = nextTotal; card = generateCard(total, Random.secure()); marked = {}; });
+    await save();
+  }
   Future<void> newCard([int? nextTotal]) async {
     final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(title: const Text('Generate a new card?'), content: const Text('Your current card and dabs will be replaced.'), actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('New card'))]));
     if (!mounted || confirmed != true) return;
@@ -80,7 +84,7 @@ class _PlayerCardState extends State<PlayerCard> {
       if (!widget.embedded) SegmentedButton<int>(segments: const [ButtonSegment(value: 75, label: Text('75 balls')), ButtonSegment(value: 90, label: Text('90 balls'))], selected: {total}, onSelectionChanged: (v) { if (v.first != total) newCard(v.first); }),
       if (widget.embedded && widget.requiredTotal != total) ...[
         Text('This is a $total-ball card. The caller is using ${widget.requiredTotal} balls.'),
-        TextButton(onPressed: () => newCard(widget.requiredTotal), child: Text('Create a ${widget.requiredTotal}-ball card')),
+        const Text('Start a new game to get a matching card.'),
       ],
       if (!widget.embedded) const SizedBox(height: 16),
       if (total == 75) Row(children: [for (final letter in 'BINGO'.split('')) Expanded(child: Center(child: Text(letter, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))))]),
@@ -117,7 +121,7 @@ class _PlayerCardState extends State<PlayerCard> {
         ]),
       ),
       const SizedBox(height: 8),
-      TextButton.icon(onPressed: () => newCard(widget.requiredTotal), icon: const Icon(Icons.refresh), label: const Text('New card')),
+      if (!widget.embedded) TextButton.icon(onPressed: () => newCard(), icon: const Icon(Icons.refresh), label: const Text('New card')),
       if (!widget.embedded) const Text('Your card and dabs are saved on this device.'),
     ]);
     if (widget.embedded) return contents;
