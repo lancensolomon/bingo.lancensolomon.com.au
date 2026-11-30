@@ -75,4 +75,25 @@ void main() {
     }
   });
 
+  testWidgets('auto draw interval can be changed from caller screen', (tester) async {
+    SharedPreferences.setMockInitialValues({'sound': false, 'voice': false});
+    final prefs = await SharedPreferences.getInstance();
+    await tester.pumpWidget(MaterialApp(home: Caller(prefs: prefs)));
+    await tester.pumpAndSettle();
+    expect(find.text('Repeat'), findsOneWidget);
+    await tester.tap(find.text('Auto draw: Off'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('3 seconds'));
+    await tester.pumpAndSettle();
+    expect(find.text('Auto draw: 3s'), findsOneWidget);
+    expect(find.text('Start'), findsOneWidget);
+    expect(prefs.getInt('autoSeconds'), 3);
+    await tester.tap(find.text('Start'));
+    await tester.pump();
+    expect(find.text('Pause'), findsOneWidget);
+    await tester.tap(find.text('Pause'));
+    await tester.pump();
+    expect(find.text('Resume'), findsOneWidget);
+  });
+
 }
