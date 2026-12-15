@@ -12,6 +12,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'game.dart';
 import 'audio_catalog.dart';
 import 'player_card.dart';
+import 'privacy_policy.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -117,7 +118,18 @@ class _CallerState extends State<Caller> with WidgetsBindingObserver {
           SwitchListTile(title: const Text('Random alternative calls'), subtitle: const Text('Traditional caller only'), value: alternativeCalls, onChanged: caller.startsWith('traditional/') ? (v) { setState(() => alternativeCalls = v); refresh(() {}); unawaited(save()); } : null),
           DropdownButtonFormField<int>(initialValue: autoSeconds, isExpanded: true, decoration: const InputDecoration(labelText: 'Auto draw'), items: const [DropdownMenuItem(value: 0, child: Text('Off')), DropdownMenuItem(value: 3, child: Text('3 seconds')), DropdownMenuItem(value: 5, child: Text('5 seconds'))], onChanged: (v) { if (v == null) return; setState(() => autoSeconds = v); refresh(() {}); unawaited(save()); }),
         ])),
-        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Done'))],
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const BingoPrivacyPolicy()),
+            ),
+            child: const Text('Privacy policy'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
       ),
     ));
   }
